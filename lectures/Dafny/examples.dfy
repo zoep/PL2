@@ -6,28 +6,17 @@ method Swap(a: int , b: int) returns (x: int , y: int)
   y := a;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 // Sort a tuple of three integers
 method Sort(a: int, b: int, c: int) returns (x: int, y: int, z: int)
   ensures x <= y <= z && multiset{a, b, c} == multiset{x, y, z}
-{
+{ 
     x, y, z := a, b, c;
     if z < y { y, z := z, y; }
     if y < x { x, y := y, x; }
     if z < y { y, z := z, y; }
 }
 
+// 
 // Binary search
 predicate sorted(a: array<int>)
   reads a
@@ -42,15 +31,36 @@ method BinarySearch(a: array<int>, value: int) returns (index: int)
 {
   var low, high := 0, a.Length;
   while low < high
-    invariant 0 <= low <= high <= a.Length
-    invariant forall i ::
-      0 <= i < a.Length && !(low <= i < high) ==> a[i] != value
+  invariant 0 <= low <= high <= a.Length
+  invariant forall i :: 0 <= i < a.Length && !(low <= i < high) ==> a[i] != value 
   {
     var mid := (low + high) / 2;
     if a[mid] < value {
       low := mid + 1;
     } else if value < a[mid] {
       high := mid;
+    } else {
+      return mid;
+    }
+  }
+  return -1;
+}
+
+method BinarySearch2(a: array<int>, value: int) returns (index: int)
+  requires sorted(a)
+  ensures 0 <= index ==> index < a.Length && a[index] == value
+  ensures index < 0 ==> forall k :: 0 <= k < a.Length ==> a[k] != value
+{
+  var low, high := 0, a.Length - 1;
+  while low <= high
+  invariant 0 <= low <= high + 1 <= a.Length
+  invariant forall i :: 0 <= i < a.Length && !(low <= i <= high) ==> a[i] != value  
+  {
+    var mid := (low + high) / 2;
+    if a[mid] < value {
+      low := mid + 1;
+    } else if value < a[mid] {
+      high := mid - 1;
     } else {
       return mid;
     }
@@ -86,10 +96,11 @@ module ArithmeticProgression {
   ensures res == sum(n) // ensures that the result is correct
   {
     sum_lemma(n); // Instruct the solver to use the [sum_lemma].
-                  // This "ghost method" call will be compiled away.
+                 // This "ghost method" call will be compiled away.
     res := (n * (n + 1))/2;
   }
 }
+
 
 module GeometricProgression {
   // compute 2^n

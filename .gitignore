@@ -53,3 +53,19 @@ Makefile.coq.conf
 lectures/html/*
 dist-newstyle
 *~
+
+# Lean build output
+.lake/
+
+# Dafny compiled to C# (dafny build)
+lectures/Dafny/obj/
+lectures/Dafny/fib
+lectures/Dafny/*.cs
+lectures/Dafny/*.csproj
+*.dll
+*.pdb
+*.deps.json
+*.runtimeconfig.json
+
+# LaTeX
+*.bbl
