@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Church Numerals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one reading column of three lessons taught in order; each lesson = idea, chalkboard program, real interpreter output, "try" rows. */
+:root {
+  --paper: #f4f6f3;
+  --surface: #ffffff;
+  --ink: #1b231f;
+  --muted: #56645d;
+  --rule: #d5dcd7;
+  --accent: #2a6853;
+  --warn: #a8432c;
+  --board: #22322c;
+  --chalk: #e8ede9;
+  --chalk-dim: #93a59c;
+  --chalk-hi: #f0c55a;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f1513;
+    --surface: #161e1b;
+    --ink: #e1e7e3;
+    --muted: #9aa8a1;
+    --rule: #2a3631;
+    --accent: #7cc5a9;
+    --warn: #f0937a;
+    --board: #1c2b25;
+    --chalk: #e8ede9;
+    --chalk-dim: #8b9e94;
+    --chalk-hi: #f0c55a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f1513;
+  --surface: #161e1b;
+  --ink: #e1e7e3;
+  --muted: #9aa8a1;
+  --rule: #2a3631;
+  --accent: #7cc5a9;
+  --warn: #f0937a;
+  --board: #1c2b25;
+  --chalk: #e8ede9;
+  --chalk-dim: #8b9e94;
+  --chalk-hi: #f0c55a;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding-block: 48px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  gap: 72px;
+}
+.page > * { min-width: 0; }
+
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1, h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2.1rem, 6vw, 3rem); line-height: 1.05; }
+h2 { font-size: 1.6rem; line-height: 1.2; }
+h3 {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+p { margin: 0; max-width: 65ch; }
+code { font-family: var(--font-mono); font-size: 0.88em; }
+p code, li code {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 0.05em 0.3em;
+  overflow-wrap: anywhere;
+}
+
+/* Intro */
+.intro { display: grid; gap: 20px; }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.lede { font-size: 1.125rem; color: var(--muted); }
+.small { font-size: 0.9375rem; color: var(--muted); }
+
+/* Chalkboard: programs and interpreter output */
+.board {
+  margin: 0;
+  background: var(--board);
+  color: var(--chalk);
+  border-radius: 6px;
+  padding: 18px 20px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  overflow-x: auto;
+  white-space: pre;
+}
+.board:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.board .c { color: var(--chalk-dim); }
+.board .k { font-weight: 600; }
+.board .hi { color: var(--chalk-hi); }
+.board .cmd { color: var(--chalk-dim); }
+.board .cmd b { color: var(--chalk); font-weight: 400; }
+
+.trace { white-space: normal; counter-reset: step -1; }
+.trace .ln { white-space: pre; }
+.trace.numbered .ln:not(.cmd):not(.tally)::before {
+  counter-increment: step;
+  content: counter(step);
+  display: inline-block;
+  width: 2em;
+  margin-right: 1em;
+  text-align: right;
+  color: var(--chalk-dim);
+  font-variant-numeric: tabular-nums;
+}
+.trace .ln.dim { color: var(--chalk-dim); }
+.trace .ln.res { color: var(--chalk-hi); }
+.trace .ln.tally { color: var(--chalk-dim); }
+.trace .ln.cmd { margin-bottom: 6px; }
+
+figure { margin: 0; display: grid; gap: 10px; }
+figcaption { font-size: 0.9375rem; color: var(--muted); max-width: 65ch; }
+
+/* Lessons */
+.lesson { display: grid; gap: 24px; }
+.lesson > * { min-width: 0; }
+.lesson-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 18px;
+  align-items: baseline;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+.num {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2.75rem;
+  line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.lesson-head .file {
+  grid-column: 2;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Definitions: term on the left, meaning on the right */
+.defs { display: grid; gap: 0; border-top: 1px solid var(--rule); }
+.def {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.def > code { font-weight: 600; font-size: 0.875rem; overflow-wrap: anywhere; }
+.def p { font-size: 0.9375rem; }
+
+/* Value chain: the loop state, step by step */
+.chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+.chain .st {
+  padding: 3px 10px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.chain .ar { color: var(--muted); }
+.chain .op { color: var(--accent); font-weight: 600; }
+.chain .st.out { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+/* Try rows */
+.try { display: grid; gap: 10px; }
+.try-list { display: grid; border-top: 1px solid var(--rule); }
+.try-row {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  gap: 6px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.try-row > * { min-width: 0; }
+.try-row .expr { font-weight: 600; font-size: 0.875rem; overflow-wrap: anywhere; }
+.try-row .out { display: grid; gap: 4px; }
+.try-row .out code { font-size: 0.8125rem; overflow-wrap: anywhere; color: var(--ink); }
+.try-row .out p { font-size: 0.9375rem; color: var(--muted); }
+
+/* Strategy comparison */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 46rem; font-size: 0.9375rem; }
+th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+td { font-variant-numeric: tabular-nums; }
+td code { font-size: 0.8125rem; }
+td.no { color: var(--warn); font-weight: 600; }
+
+footer { border-top: 1px solid var(--rule); padding-top: 18px; display: grid; gap: 12px; }
+
+@media (max-width: 640px) {
+  .def, .try-row { grid-template-columns: minmax(0, 1fr); }
+  .num { font-size: 2.25rem; }
+  .board { font-size: 0.75rem; padding: 14px 14px; }
+}
+</style>
+
+<main class="page">
+
+  <header class="intro">
+    <p class="eyebrow">PL2 &middot; lambda calculus playground</p>
+    <h1>Church Numerals</h1>
+    <p class="lede">Three short programs to show in class, in this order. Each one is a file in <code>LLM-playground/lambda-calculus/examples/</code>, and every output on this page came from running it through the <code>lambda</code> interpreter.</p>
+<pre class="board" tabindex="0" aria-label="Definition of Church numerals"><span class="hi">n</span>  =  \f x. f (f ( ... (f x) ... ))     <span class="c">-- apply f to x, n times</span>
+
+0  =  \f x. x
+1  =  \f x. f x
+2  =  \f x. f (f x)
+3  =  \f x. f (f (f x))</pre>
+    <p class="small">Install the <code>lambda</code> command once with <code>cabal install</code> in <code>LLM-playground/lambda-calculus</code>, then run an example from there with <code>lambda examples/church.lam</code>. Add <code>--trace</code> to print every beta reduction, and <code>--applicative</code>, <code>--cbn</code> or <code>--cbv</code> to switch from normal order to applicative order, call-by-name or call-by-value. Without installing, write <code>cabal run -v0 lambda --</code> in place of <code>lambda</code>.</p>
+    <p class="small">The calculus is untyped. A literal such as <code>3</code> is notation for the term <code>\f x. f (f (f x))</code>, so it can be used directly as a function, and <code>(a, b)</code> is notation for the pair <code>\s. s a b</code>. Every program can use a small prelude: <code>true</code>, <code>false</code>, <code>not</code>, <code>fst</code>, <code>snd</code>, <code>succ</code>, <code>pred</code>, <code>iszero</code>, <code>plus</code>, <code>mult</code> and <code>sub</code>. After the result, <code>lambda</code> prints how to read it as a number, boolean or pair, and how many reductions it took.</p>
+  </header>
+
+  <!-- 1 -->
+  <section class="lesson" aria-labelledby="l1">
+    <div class="lesson-head">
+      <span class="num">1</span>
+      <h2 id="l1">Arithmetic from scratch</h2>
+      <span class="file">examples/church.lam</span>
+    </div>
+
+    <p>A numeral is the function that applies <code>f</code> a fixed number of times. Addition, multiplication and exponentiation only rearrange those applications. This file defines its own <code>plus</code> and <code>mult</code>, so nothing comes from the prelude.</p>
+
+    <div class="defs">
+      <div class="def">
+        <code>plus = \m n f x. m f (n f x)</code>
+        <p>Apply <code>f</code> n times, then m more times.</p>
+      </div>
+      <div class="def">
+        <code>mult = \m n f. m (n f)</code>
+        <p>Do &ldquo;apply <code>f</code> n times&rdquo;, m times. This is function composition.</p>
+      </div>
+      <div class="def">
+        <code>pow = \m n. n m</code>
+        <p>Exponentiation is application, reversed: m turns <code>f</code> into f<sup>m</sup>, and n does that n times.</p>
+      </div>
+    </div>
+
+<pre class="board" tabindex="0" aria-label="church.lam program"><span class="k">let</span> two   = \f x. f (f x) <span class="k">in</span>
+<span class="k">let</span> three = \f x. f (f (f x)) <span class="k">in</span>
+
+<span class="k">let</span> plus = \m n f x. m f (n f x) <span class="k">in</span>
+<span class="k">let</span> mult = \m n f. m (n f) <span class="k">in</span>
+<span class="k">let</span> pow  = \m n. n m <span class="k">in</span>
+
+plus two three</pre>
+
+    <figure>
+      <div class="board trace numbered" tabindex="0" role="region" aria-label="Reduction trace of plus two three">
+        <div class="ln cmd">$ <b>lambda --trace examples/church.lam</b></div>
+        <div class="ln dim">(\two . (\three . (\plus . (\mult . (\pow . plus two three) (\m . \n . n m)) (\m . \n . \f . m (n f))) (\m . \n . \f . \x . m f (n f x))) (\f . \x . f (f (f x)))) (\f . \x . f (f x)) =&gt;</div>
+        <div class="ln dim">(\three . (\plus . (\mult . (\pow . plus (\f . \x . f (f x)) three) (\m . \n . n m)) (\m . \n . \f . m (n f))) (\m . \n . \f . \x . m f (n f x))) (\f . \x . f (f (f x))) =&gt;</div>
+        <div class="ln dim">(\plus . (\mult . (\pow . plus (\f . \x . f (f x)) (\f . \x . f (f (f x)))) (\m . \n . n m)) (\m . \n . \f . m (n f))) (\m . \n . \f . \x . m f (n f x)) =&gt;</div>
+        <div class="ln dim">(\mult . (\pow . (\m . \n . \f . \x . m f (n f x)) (\f . \x . f (f x)) (\f . \x . f (f (f x)))) (\m . \n . n m)) (\m . \n . \f . m (n f)) =&gt;</div>
+        <div class="ln dim">(\pow . (\m . \n . \f . \x . m f (n f x)) (\f . \x . f (f x)) (\f . \x . f (f (f x)))) (\m . \n . n m) =&gt;</div>
+        <div class="ln">(\m . \n . \f . \x . m f (n f x)) (\f . \x . f (f x)) (\f . \x . f (f (f x))) =&gt;</div>
+        <div class="ln">(\n . \f . \x . (\f . \x . f (f x)) f (n f x)) (\f . \x . f (f (f x))) =&gt;</div>
+        <div class="ln">\f . \x . (\f . \x . f (f x)) f ((\f . \x . f (f (f x))) f x) =&gt;</div>
+        <div class="ln">\f . \x . (\x . f (f x)) ((\f . \x . f (f (f x))) f x) =&gt;</div>
+        <div class="ln">\f . \x . f (f ((\f . \x . f (f (f x))) f x)) =&gt;</div>
+        <div class="ln">\f . \x . f (f ((\x . f (f (f x))) x)) =&gt;</div>
+        <div class="ln res">\f . \x . f (f (f (f (f x))))</div>
+        <div class="ln tally">-- = 5</div>
+        <div class="ln tally">-- 11 beta reductions</div>
+      </div>
+      <figcaption>Line numbers count reductions. Reductions 1&ndash;5 substitute the five <code>let</code> definitions, since a <code>let</code> is an application in disguise. Reductions 6&ndash;11 are the addition: <code>m := two</code>, <code>n := three</code>, then <code>two</code> and <code>three</code> each apply <code>f</code>. The interpreter prints <code>\m n f x.</code> in full, as <code>\m . \n . \f . \x .</code></figcaption>
+    </figure>
+
+    <div class="try">
+      <h3>Try replacing the last line with</h3>
+      <div class="try-list">
+        <div class="try-row">
+          <code class="expr">mult two three</code>
+          <div class="out"><code>\f . \x . f (f (f (f (f (f x)))))</code><p>6.</p></div>
+        </div>
+        <div class="try-row">
+          <code class="expr">pow two three</code>
+          <div class="out"><code>\x . \x' . x (x (x (x (x (x (x (x x')))))))</code><p>8. The inner <code>x</code> was renamed <code>x'</code> to avoid variable capture. Run it with <code>--trace</code> to watch the renaming happen.</p></div>
+        </div>
+        <div class="try-row">
+          <code class="expr">three not true</code>
+          <div class="out"><code>\x . \y . y</code><p><code>false</code>: <code>not</code> applied three times. A numeral is a loop. <code>lambda</code> reads the result as <code>0 (= false)</code>, because 0 and <code>false</code> are the same term.</p></div>
+        </div>
+        <div class="try-row">
+          <code class="expr">plus 2 3 f x</code>
+          <div class="out"><code>f (f (f (f (f x))))</code><p>Applied to the free variables <code>f</code> and <code>x</code>, a numeral shows its iteration directly.</p></div>
+        </div>
+        <div class="try-row">
+          <code class="expr">(\n. pow n n) 3</code>
+          <div class="out"><code>-- = 27</code><p>3<sup>3</sup>, by the self-application <code>n n</code>. A Hindley&ndash;Milner type checker rejects this term but accepts <code>pow 3 3</code>. Why?</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="lesson" aria-labelledby="l2">
+    <div class="lesson-head">
+      <span class="num">2</span>
+      <h2 id="l2">Predecessor: Kleene&rsquo;s pair trick</h2>
+      <span class="file">examples/pred.lam</span>
+    </div>
+
+    <p>Going up is easy: <code>succ</code> adds one more <code>f</code>. Going down is hard, because a numeral can only apply <code>f</code> more times, never fewer. The trick is to count up from 0 with a pair that remembers the previous value, sliding it forward n times.</p>
+
+    <div class="chain" aria-label="The pair after each shift, for n = 4">
+      <span class="st">(0, 0)</span><span class="ar">&rarr;</span>
+      <span class="st">(1, 0)</span><span class="ar">&rarr;</span>
+      <span class="st">(2, 1)</span><span class="ar">&rarr;</span>
+      <span class="st">(3, 2)</span><span class="ar">&rarr;</span>
+      <span class="st">(4, 3)</span><span class="ar">&rarr;</span>
+      <span class="op">snd</span><span class="ar">&rarr;</span>
+      <span class="st out">3</span>
+    </div>
+
+<pre class="board" tabindex="0" aria-label="pred.lam program"><span class="k">let</span> shift  = \p. (succ (fst p), fst p) <span class="k">in</span>       <span class="c">-- (i, _) -&gt; (i+1, i)</span>
+<span class="k">let</span> mypred = \n. snd (n shift (0, 0)) <span class="k">in</span>
+
+mypred 4</pre>
+
+    <p>This is also how the prelude defines <code>pred</code>.</p>
+
+    <figure>
+      <div class="board trace" tabindex="0" role="region" aria-label="Last reductions of mypred 4 under applicative order">
+        <div class="ln cmd">$ <b>lambda --applicative --trace examples/pred.lam | tail -6</b></div>
+        <div class="ln">(\s . s (\f . \x . f (f (f (f x)))) (\f . \x . f (f (f x)))) (\x . \y . y) =&gt;</div>
+        <div class="ln">(\x . \y . y) (\f . \x . f (f (f (f x)))) (\f . \x . f (f (f x))) =&gt;</div>
+        <div class="ln">(\y . y) (\f . \x . f (f (f x))) =&gt;</div>
+        <div class="ln res">\f . \x . f (f (f x))</div>
+        <div class="ln tally">-- = 3</div>
+        <div class="ln tally">-- 48 beta reductions</div>
+      </div>
+      <figcaption>The first line is the pair (4, 3), encoded as <code>\s . s 4 3</code>, applied to the selector for its second component, <code>\x . \y . y</code>. Three reductions later only 3 is left. Normal order gets the same answer in 38 reductions.</figcaption>
+    </figure>
+
+    <div class="try">
+      <h3>Try replacing the last line with</h3>
+      <div class="try-list">
+        <div class="try-row">
+          <code class="expr">4 shift (0, 0)</code>
+          <div class="out"><code>\s . s (\f . \x . f (f (f (f x)))) (\f . \x . f (f (f x)))</code><p>The pair (4, 3) itself, before <code>snd</code> takes it apart. <code>lambda</code> reads it as <code>(4, 3)</code>.</p></div>
+        </div>
+        <div class="try-row">
+          <code class="expr">mypred 0</code>
+          <div class="out"><code>\f . \x . x</code><p>0, not &minus;1: Church numerals are natural numbers.</p></div>
+        </div>
+        <div class="try-row">
+          <code class="expr">sub 2 5</code>
+          <div class="out"><code>\f . \x . x</code><p>0. The prelude&rsquo;s <code>sub m n</code> is <code>n pred m</code>, so subtraction truncates at zero.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <p><strong>Cost.</strong> <code>pred</code> climbs all the way up from 0, so it takes O(n) reductions: <code>mypred 4</code> takes 38 and <code>mypred 8</code> takes 70. <code>sub m n</code> applies <code>pred</code> n times, so it takes O(m&middot;n).</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="lesson" aria-labelledby="l3">
+    <div class="lesson-head">
+      <span class="num">3</span>
+      <h2 id="l3">Numerals are for-loops</h2>
+      <span class="file">examples/loop.lam</span>
+    </div>
+
+    <p><code>n body start</code> runs <code>body</code> n times from <code>start</code>, so a numeral is a bounded loop. With the loop state kept in a pair (i, i!), factorial needs no recursion at all.</p>
+
+    <div class="chain" aria-label="The loop state after each step, for n = 4">
+      <span class="st">(0, 1)</span><span class="ar">&rarr;</span>
+      <span class="st">(1, 1)</span><span class="ar">&rarr;</span>
+      <span class="st">(2, 2)</span><span class="ar">&rarr;</span>
+      <span class="st">(3, 6)</span><span class="ar">&rarr;</span>
+      <span class="st">(4, 24)</span><span class="ar">&rarr;</span>
+      <span class="op">snd</span><span class="ar">&rarr;</span>
+      <span class="st out">24</span>
+    </div>
+
+<pre class="board" tabindex="0" aria-label="loop.lam program"><span class="k">let</span> step = \p. (succ (fst p), mult (succ (fst p)) (snd p)) <span class="k">in</span>       <span class="c">-- (i, i!) -&gt; (i+1, (i+1)!)</span>
+<span class="k">let</span> fact = \n. snd (n step (0, 1)) <span class="k">in</span>
+
+<span class="k">let</span> fib = \n. fst (n (\p. (snd p, plus (fst p) (snd p))) (0, 1)) <span class="k">in</span>   <span class="c">-- (a, b) -&gt; (b, a+b)</span>
+
+fact 4</pre>
+
+    <figure>
+      <div class="board trace" tabindex="0" role="region" aria-label="Result of fact 4">
+        <div class="ln cmd">$ <b>lambda examples/loop.lam</b></div>
+        <div class="ln res">\f . \x . f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f x)))))))))))))))))))))))</div>
+        <div class="ln tally">-- = 24</div>
+        <div class="ln tally">-- 1029 beta reductions</div>
+      </div>
+      <figcaption>Twenty-four applications of <code>f</code>: the numeral 24.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Factorial of 4 under three strategies">
+        <table>
+          <thead>
+            <tr><th scope="col">Factorial of 4</th><th scope="col">Normal order</th><th scope="col">Applicative order</th><th scope="col">Call-by-name</th><th scope="col">Call-by-value</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Recursion with Y: <code>Y F 4</code></td><td>24 in 8,122 reductions</td><td class="no">Never terminates</td><td>f<sup>24</sup> x in 8,124 reductions</td><td class="no">Never terminates</td></tr>
+            <tr><td>Recursion with Z: <code>Z G 4</code></td><td>24 in 8,251 reductions</td><td class="no">Never terminates</td><td>f<sup>24</sup> x in 8,253 reductions</td><td>f<sup>24</sup> x in 564 reductions</td></tr>
+            <tr><td>This loop: <code>fact 4</code></td><td>24 in 1,029 reductions</td><td>24 in 110 reductions</td><td>f<sup>24</sup> x in 1,031 reductions</td><td>f<sup>24</sup> x in 856 reductions</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figcaption><code>Y F 4</code> and <code>Z G 4</code> are from <code>fix.lam</code>. Call-by-name and call-by-value stop at the first &lambda;, so their columns apply each term to the free variables <code>f</code> and <code>x</code>. Neither Y nor Z has a normal form, and applicative order normalizes them before using them, so it never stops. Call-by-name passes arguments unevaluated, as normal order does, so every fixpoint combinator works, at normal order&rsquo;s cost plus the two reductions for <code>f</code> and <code>x</code>. Call-by-value evaluates arguments first: Z hides its self-application behind <code>\v</code>, so it works, while the self-application <code>x x</code> in Y is evaluated forever. Z also needs <code>G</code>, which delays the branches of the if. The loop needs no fixpoint and finishes under every strategy. This is the line between primitive recursion and general recursion. Food for thought: why is applicative order almost ten times faster on the loop?</figcaption>
+    </figure>
+
+    <div class="try">
+      <h3>Try replacing the last line with</h3>
+      <div class="try-list">
+        <div class="try-row">
+          <code class="expr">fib 6</code>
+          <div class="out"><code>\f . \x . f (f (f (f (f (f (f (f x)))))))</code><p>8. The state is two consecutive Fibonacci numbers, stepped as (a, b) &rarr; (b, a+b).</p></div>
+        </div>
+        <div class="try-row">
+          <code class="expr">fact 4 f x</code>
+          <div class="out"><code>f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f (f x)))))))))))))))))))))))</code><p>Run it with <code>--cbn</code> or <code>--cbv</code>. Neither reduces under a lambda, so <code>fact 4</code> alone stops at a value that still contains redexes. Applied to the free variables <code>f</code> and <code>x</code>, it has to finish.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p class="small">Two more examples continue from here: <code>fix.lam</code> has the fixpoint combinators Y, Turing&rsquo;s &Theta; and Z, and shows why Z needs call-by-value; <code>ackermann.lam</code> computes Ackermann&rsquo;s function with Y and with no recursion at all.</p>
+    <p class="small">All outputs were produced by <code>lambda</code>. When a bound variable would capture a free one, the interpreter renames it with a prime, as in <code>x'</code>; the terms are alpha-equivalent.</p>
+  </footer>
+
+</main>
+</html>
