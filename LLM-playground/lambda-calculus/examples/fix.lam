@@ -1,0 +1,39 @@
+-- Fixpoint combinators: recursion without recursion.
+--
+-- To define factorial, abstract over the recursive call:
+--     F = \self n. iszero n 1 (mult n (self (pred n)))
+-- and look for a term fact with fact = F fact, a fixpoint of F.
+-- A fixpoint combinator finds one for every F:
+--
+--     Y     = \f. (\x. f (x x)) (\x. f (x x))         Y F = F (Y F)
+--     Theta = (\x f. f (x x f)) (\x f. f (x x f))     Turing's combinator
+--     Z     = \f. (\x. f (\v. x x v)) (\x. f (\v. x x v))
+--
+-- Run:   lambda examples/fix.lam                    6, in normal order
+--        lambda --applicative examples/fix.lam      never finishes: applicative order
+--                                                   normalizes Y itself first, and Y
+--                                                   has no normal form
+--
+-- Try replacing the last line with:
+--     Y g                 with --trace --limit 10: after the five let steps,
+--                         g (g (g ...)), one more g per step
+--     Theta g             with --trace --limit 7: ends at g (Theta g). Theta g reduces
+--                         to g (Theta g) itself; Y g and g (Y g) only reduce to a
+--                         common term
+--     Theta F 3           6
+--     Y F 3 f x           with --cbn: f applied 6 times. Call-by-name also stops
+--                         at a lambda, but passes x x unevaluated, so Y works
+--     Y G 3 f x           with --cbv: never finishes, Y loops under call-by-value
+--     Z G 3 f x           with --cbv: f applied 6 times. Z delays x x behind \v,
+--                         which call-by-value does not look inside
+--     Z F 3 f x           with --cbv: never finishes. Why does Z need G here,
+--                         whose branches are wrapped in \u. and called with 0?
+
+let Y     = \f. (\x. f (x x)) (\x. f (x x)) in
+let Theta = (\x f. f (x x f)) (\x f. f (x x f)) in
+let Z     = \f. (\x. f (\v. x x v)) (\x. f (\v. x x v)) in
+
+let F = \self n. iszero n 1 (mult n (self (pred n))) in
+let G = \self n. iszero n (\u. 1) (\u. mult n (self (pred n))) 0 in
+
+Y F 3

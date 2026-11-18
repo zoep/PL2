@@ -1,0 +1,33 @@
+-- Numerals are for-loops: factorial without recursion.
+--
+-- "n body start" runs body n times from start, so a numeral is a bounded loop.
+-- Keep the loop state in a pair (i, i!) and step it forward:
+--
+--     (0, 1) -> (1, 1) -> (2, 2) -> (3, 6) -> (4, 24)    then take the second part
+--
+-- Run:   lambda examples/loop.lam
+--        lambda --applicative examples/loop.lam
+--
+-- Compare with the recursive factorials Y F 4 and Z G 4 of examples/fix.lam.
+-- Call-by-name and call-by-value stop at the first lambda, so their columns
+-- apply each term to the free variables f and x (fact 4 f x):
+--
+--               normal       applicative   call-by-name     call-by-value
+--     Y F 4     24 in 8122   never ends    f^24 x in 8124   never ends
+--     Z G 4     24 in 8251   never ends    f^24 x in 8253   f^24 x in 564
+--     fact 4    24 in 1029   24 in 110     f^24 x in 1031   f^24 x in 856
+--
+-- A bounded loop needs no fixpoint, so it terminates under every strategy.
+-- Food for thought: why is applicative order almost ten times faster here?
+--
+-- Try replacing the last line with:
+--     fib 6               8: the state is two consecutive Fibonacci numbers
+--     fact 4 f x          with --cbn or --cbv: neither reduces under a lambda,
+--                         so apply the result to free variables to see the 24
+
+let step = \p. (succ (fst p), mult (succ (fst p)) (snd p)) in       -- (i, i!) -> (i+1, (i+1)!)
+let fact = \n. snd (n step (0, 1)) in
+
+let fib = \n. fst (n (\p. (snd p, plus (fst p) (snd p))) (0, 1)) in   -- (a, b) -> (b, a+b)
+
+fact 4

@@ -1,0 +1,29 @@
+-- Church numerals and arithmetic, from scratch.
+--
+-- A Church numeral n means "apply f to x, n times":
+--     zero = \f x. x        two = \f x. f (f x)        n f x = f (f ... (f x))
+-- The literal 2 is notation for exactly that term.
+--
+-- Arithmetic only rearranges those applications:
+--     plus m n = \f x. m f (n f x)    apply f n times, then m more times
+--     mult m n = \f. m (n f)          compose: do "apply f n times", m times
+--     pow  m n = n m                  apply m (which maps f to f^m) n times
+--
+-- Run:   lambda --trace examples/church.lam       (every beta reduction)
+--
+-- Try replacing the last line with:
+--     mult two three      6
+--     pow two three       8; the primes in x' mark a variable renamed to avoid capture
+--     three not true      false: a numeral is a loop, "not" applied three times
+--     plus 2 3 f x        f (f (f (f (f x)))): free variables make the iteration visible
+--     (\n. pow n n) 3     27. Self-application is fine here; a typed language
+--                         (Hindley-Milner) rejects n n. Why?
+
+let two   = \f x. f (f x) in
+let three = \f x. f (f (f x)) in
+
+let plus = \m n f x. m f (n f x) in
+let mult = \m n f. m (n f) in
+let pow  = \m n. n m in
+
+plus two three

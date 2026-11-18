@@ -1,0 +1,26 @@
+-- The predecessor: Kleene's pair trick.
+--
+-- Going up is easy: succ adds one more f. Going down is hard: a numeral can
+-- only apply f more times, never fewer. The trick is to count up from 0 with a
+-- pair that remembers the previous value, sliding it forward n times:
+--
+--     (0, 0) -> (1, 0) -> (2, 1) -> (3, 2) -> (4, 3)    then take the second part
+--
+-- This is also how the prelude defines pred.
+--
+-- Run:   lambda examples/pred.lam
+--        lambda --applicative --trace examples/pred.lam | tail -6
+--            (the last steps take the pair (4, 3) apart and return 3)
+--
+-- Try replacing the last line with:
+--     4 shift (0, 0)      the final pair itself: (4, 3)
+--     mypred 0            0, not -1: Church numerals are natural numbers
+--     sub 2 5             0: sub m n is n pred m, so subtraction truncates
+--
+-- Cost: pred climbs all the way up from 0, so it takes O(n) steps, and sub m n
+-- takes O(m*n). Compare the step counts of mypred 4 and mypred 8.
+
+let shift  = \p. (succ (fst p), fst p) in       -- (i, _) -> (i+1, i)
+let mypred = \n. snd (n shift (0, 0)) in
+
+mypred 4

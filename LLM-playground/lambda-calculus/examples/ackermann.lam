@@ -1,0 +1,37 @@
+-- Ackermann: a function that for-loops cannot compute.
+--
+--     A(0, n)     = n + 1
+--     A(m+1, 0)   = A(m, 1)
+--     A(m+1, n+1) = A(m, A(m+1, n))
+--
+-- A always terminates, but it is not primitive recursive: no program built from
+-- for-loops over numbers (each loop's iteration count fixed when the loop
+-- starts) can compute it. Each row climbs one level of the arithmetic ladder:
+--     A(1, n) = n + 2    A(2, n) = 2n + 3    A(3, n) = 2^(n+3) - 3
+-- and A(4, 2) already has 19,729 digits.
+--
+-- Two definitions:
+--   ackY  general recursion, with the Y combinator;
+--   ackI  no recursion at all. A Church numeral can iterate over functions,
+--         and A(m+1, n) is A(m, _) applied n+1 times to 1. This higher-order
+--         iteration is Goedel's System T. A Hindley-Milner type checker rejects
+--         it (n would be both a number and an iterator over functions); the
+--         untyped calculus has no such restriction.
+--
+-- Run:   lambda examples/ackermann.lam              (ackY 2 2, ackI 2 2) = (7, 7)
+--
+-- Try replacing the last line with:
+--     ackI 2 2            7 in 58 steps, against 5894 for ackY 2 2
+--     ackI 3 2            29
+--     ackY 2 3            9, but it needs --limit 100000
+
+let Y = \f. (\x. f (x x)) (\x. f (x x)) in
+
+let ackY = Y (\ack m n.
+  iszero m (succ n)
+    (iszero n (ack (pred m) 1)
+              (ack (pred m) (ack m (pred n))))) in
+
+let ackI = \m. m (\g n. n g (g 1)) succ in
+
+(ackY 2 2, ackI 2 2)
