@@ -114,7 +114,7 @@ Basic Types
 -- A Haskell module is a list of definitions like the following ones. Even
 -- though the type annotations are optional, they are strongly encouraged.
 
--- The type Integer is the type of arbitrarily large integer numbers
+-- The type Integer is the type of arbitrarily large integer number
 n1 :: Integer
 n1 = 42
 
@@ -147,7 +147,7 @@ f1 = 123.4567
 
 -- Booleans
 b1 :: Bool
-b1 = True && (False :: Bool) || (n2 == 42)
+b1 = True && False || (n2 == 42)
 
 -- >>> b1
 -- False
@@ -255,7 +255,6 @@ addOneAndDouble x = (x + 1) * 2
 addOneAndDouble' :: Integer -> Integer
 addOneAndDouble' = (* 2) . (+ 1)
 
-
 -- >>> addOneAndDouble' 11
 -- 24
 
@@ -314,7 +313,7 @@ test1 x y =
 -- False
 
 -- >>> test1 1 2
--- /Users/zoo/Repos/PL2/lectures/Haskell/src/Intro.hs:(309,10)-(310,15): Non-exhaustive patterns in case
+-- /Users/zoep/Zoe/teaching/PL2/lectures/Haskell/src/Intro.hs:(308,10)-(309,15): Non-exhaustive patterns in case
 
 
 
@@ -327,7 +326,7 @@ test2 x y =
       _ -> False
 
 -- >>> test2 3 1
--- /Users/zoo/Repos/PL2/lectures/Haskell/src/Intro.hs:(239,3)-(243,16): Non-exhaustive patterns in case
+-- /Users/zoep/Zoe/teaching/PL2/lectures/Haskell/src/Intro.hs:(322,3)-(326,16): Non-exhaustive patterns in case
 
 -- Note that both of these functions are partial, i.e., they are not defined for
 -- all values of their domain.
@@ -360,6 +359,9 @@ and' True y = y
 -- special Haskell combinators: undefined and error, that always fail when
 -- they are evaluated.
 
+bar :: Int -> Int 
+bar = undefined
+
 -- >>> :t error
 -- error :: HasCallStack => [Char] -> a
 
@@ -369,8 +371,8 @@ and' True y = y
 -- >>> and' False (error "unreachable")
 -- False
 
--- >>> and' (error "boom") False
--- boom
+-- >>> and' (error "boom!!!") False
+-- boom!!!
 
 -- >>> and' True undefined
 -- Prelude.undefined
@@ -385,7 +387,7 @@ loop _ = loop ()
 --- >>> (\_ -> 42) (loop ())
 -- 42
 
-fst' :: (a, b) -> a
+fst' :: ((a,c), b) -> a
 fst' (x, _) = x
 
 -- >>> fst' ((\x -> x) ((42, 11), (undefined, error "unreachable")))
@@ -432,6 +434,10 @@ fst' (x, _) = x
 
 -- $!: Strict Application
 
+-- >>>  and' False $! (error "boom!")
+-- boom!
+
+
 -- >>> (error "boom") `seq` 42
 -- boom
 
@@ -471,7 +477,7 @@ hd :: [a] -> Maybe a
 hd [] = Nothing
 hd (x:_) = Just x
 
--- >>> hd [1,2,undefined]
+-- >>> hd [1,2, loop ()]
 -- Just 1
 
 -- >>> hd []
@@ -495,22 +501,28 @@ It has two constructors
 upto :: Integer -> [Integer]
 upto n = [1..n]
 
--- >>> upto 10
--- [1,2,3,4,5,6,7,8,9,10]
+-- >>> upto 12
+-- [1,2,3,4,5,6,7,8,9,10,11,12]
 
 -- One can also construct infinite ranges. If only finite prefixes need to be
 -- evaluated then the computation can terminate.
 
--- >>> take 5 [1..]
--- [1,2,3,4,5]
+mytake :: (Eq t, Num t) => t -> [a] -> [a]
+mytake _ [] = []
+mytake n (x:l) | n == 0 = []
+               | otherwise = x : mytake (n-1) l
+ 
+
+-- >>> take 15 [1..]
+-- [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
 
 -- >>> take 5 $ drop 10 [1..]
 -- [11,12,13,14,15]
 
-range :: Int -> [Int]
-range x = x : range (x + 1)
+from :: Int -> [Int]
+from x = x : from (x + 1)
 
--- >>> take 5 (range 42)
+-- >>> take 5 (from 42)
 -- [42,43,44,45,46]
 
 
@@ -522,6 +534,7 @@ range x = x : range (x + 1)
 -- programming pattern. Doing so in a point-free style is also a common idiom:
 -- it can lead to concise and elegant code, though sometimes at the cost of
 -- readability.
+
 
 mapExample :: [Integer] -> [Integer]
 mapExample = map ((+1) . abs)
@@ -644,20 +657,17 @@ trues = True:trues
 -- >>> foldr (&&) True (False:trues)
 -- False
 
--- >>> foldl (&&) True (False:trues)
--- ProgressCancelledException
-
-elem :: (Eq a, Foldable t) => a -> t a -> Bool
-elem x = foldr (\y b -> x == y || b) False
-
--- >>> elem 1 [1..]
--- True
-
-
 -- One the other hand, foldl will have to reach the end of the list to compute
 -- the result. This will cause the computation to diverge.
 
 -- >>> foldl (&&) True (False:trues)
+-- ProgressCancelledException
+
+elem :: (Eq a, Foldable t) => a -> t a -> Bool
+elem x = foldr (\y b -> x == y || b ) False
+
+-- >>> elem 42 [1..]
+-- True
 
 
 -- This fibonacci function uses constant space. Notice that next is strict on its arguments
@@ -676,7 +686,6 @@ fibl' x = fst $ foldr (const next) (0,1) [1..x]
 -- Notice the where clause. It is similar to a let-binding but it comes after
 -- the declaration of the function. It is a common syntactic idiom of Haskell.
 
-
 -- List Comprehensions
 
 -- We can write operations on list using a notation familiar from math:
@@ -694,11 +703,10 @@ filter' p xs = [ x | x <- xs, p x ]
 pythag :: Integer -> [(Integer,Integer,Integer)]
 pythag n =
   [(x,y,z) | x <- [1..n], y <- [x..n],
-             z <- [y..n], x^2 + y^2 ==z^2 ]
+             z <- [y..n], x*x + y*y ==z*z ]
 
--- >>> pythag 20
--- [(3,4,5),(5,12,13),(6,8,10),(8,15,17),(9,12,15),(12,16,20)]
-
+-- >>> pythag 42
+-- [(3,4,5),(5,12,13),(6,8,10),(7,24,25),(8,15,17),(9,12,15),(9,40,41),(10,24,26),(12,16,20),(12,35,37),(15,20,25),(15,36,39),(16,30,34),(18,24,30),(20,21,29),(21,28,35),(24,32,40)]
 
 qsort :: Ord a => [a] -> [a] -- What is Ord?
 qsort [] = []
@@ -706,25 +714,29 @@ qsort (p:xs) =
   qsort [x | x <- xs, x < p] ++
   [p] ++ qsort [x | x <- xs, x >= p]
 
--- >>> qsort [1,9,5,4,2,8,10,11,5,42,100,21]
--- [1,2,4,5,5,8,9,10,11,21,42,100]
+-- >>> qsort [1,9,5,4,2,42,8,10,11,5,42,100,21]
+-- [1,2,4,5,5,8,9,10,11,21,42,42,100]
 
+--- >>> tails [1,2,3]
+-- [[1,2,3],[2,3],[3],[]]
 
 uniquePairs :: [a] -> [(a,a)]
 uniquePairs xs = [(x,y) | (x:ys) <- tails xs, y <- ys]
 
--- >>> uniquePairs [1,9,5,4,2,8,10,11,5,42,100,21]
--- [(1,9),(1,5),(1,4),(1,2),(1,8),(1,10),(1,11),(1,5),(1,42),(1,100),(1,21),(9,5),(9,4),(9,2),(9,8),(9,10),(9,11),(9,5),(9,42),(9,100),(9,21),(5,4),(5,2),(5,8),(5,10),(5,11),(5,5),(5,42),(5,100),(5,21),(4,2),(4,8),(4,10),(4,11),(4,5),(4,42),(4,100),(4,21),(2,8),(2,10),(2,11),(2,5),(2,42),(2,100),(2,21),(8,10),(8,11),(8,5),(8,42),(8,100),(8,21),(10,11),(10,5),(10,42),(10,100),(10,21),(11,5),(11,42),(11,100),(11,21),(5,42),(5,100),(5,21),(42,100),(42,21),(100,21)]
+-- >>> uniquePairs [1,2,3]
+-- [(1,2),(1,3),(2,3)]
 
 -- Primes sieve
 primes :: [Integer]
 primes = sieve [2..]
   where
+    sieve :: [Integer] -> [Integer] 
     sieve (p:ns) = p : sieve [n | n <- ns, n `mod` p /= 0]
+    sieve [] = []
 
 
--- >>> take 5 primes
--- [2,3,5,7,11]
+-- >>> take 115 primes
+-- [2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89,97,101,103,107,109,113,127,131,137,139,149,151,157,163,167,173,179,181,191,193,197,199,211,223,227,229,233,239,241,251,257,263,269,271,277,281,283,293,307,311,313,317,331,337,347,349,353,359,367,373,379,383,389,397,401,409,419,421,431,433,439,443,449,457,461,463,467,479,487,491,499,503,509,521,523,541,547,557,563,569,571,577,587,593,599,601,607,613,617,619,631]
 
 -- [(1,2),(1,3),(1,4),(2,3),(2,4),(3,4)]
 
@@ -751,8 +763,16 @@ consumer stream n =
     where
       x:xs = stream
 
--- >>> consumer fibi 10
--- "0, 1, 1, 2, 3, 5, 8, 13, 21, 34"
+-- >>> consumer fibi 11
+-- "0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55"
+
+-- Or putting everything in one definition:
+
+fibs :: [Integer]
+fibs = 0 : 1 : zipWith (+) fibs (tail fibs)
+
+-- >>> take 12 fibs
+-- [0,1,1,2,3,5,8,13,21,34,55,89]
 
 
 {-

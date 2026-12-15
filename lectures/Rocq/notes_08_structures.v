@@ -44,7 +44,8 @@ Class Functor (F : Type -> Type) := {
 *)
 
 Program Instance List_Functor : Functor list :=
-  { fmap := map; }.
+  { fmap := map;
+  }.
 (** Proof of identity law *)
 Next Obligation.
 - induction x as [| x xs' IH].
@@ -341,13 +342,18 @@ Notation "c >>= f" := (@bind _ _ _ _ c f) (at level 58, left associativity).
 
 
 (** Generic operations over a monad *)
-Definition liftM {M : Type -> Type} `{Monad M} {A B : Type} (f : A -> B) (ma : M A) : M B :=
-    ma >>= (fun a => ret (f a)).
+Definition liftM {M : Type -> Type} `{Monad M} {A B : Type}
+  (f : A -> B) (ma : M A) : M B :=
+  a <- ma ;;
+  ret (f a).
 
 Definition liftM2 {M : Type -> Type} `{Monad M} {A B C : Type} (f : A -> B -> C) (ma : M A) (mb : M B) : M C :=
-    ma >>= (fun a => mb >>= (fun b => ret (f a b))).
+  a <- ma ;;
+  b <- mb ;;
+  ret (f a b).
 
-Fixpoint traverse {M : Type -> Type} `{Monad M} {A B : Type} (f : A -> M B) (xs : list A) : M (list B) :=
+Fixpoint traverse {M : Type -> Type} `{Monad M} {A B : Type}
+  (f : A -> M B) (xs : list A) : M (list B) :=
     match xs with
     | [] => ret []
     | x :: xs' =>
@@ -356,7 +362,8 @@ Fixpoint traverse {M : Type -> Type} `{Monad M} {A B : Type} (f : A -> M B) (xs 
         ret (b :: bs)
     end.
 
-Fixpoint sequence {M : Type -> Type} `{Monad M} {A : Type} (xs : list (M A)) : M (list A) :=
+Fixpoint sequence {M : Type -> Type} `{Monad M} {A : Type}
+  (xs : list (M A)) : M (list A) :=
     match xs with
     | [] => ret []
     | x :: xs' =>
@@ -367,7 +374,8 @@ Fixpoint sequence {M : Type -> Type} `{Monad M} {A : Type} (xs : list (M A)) : M
 
 From Stdlib Require Import Program.
 
-Program Fixpoint forM {M : Type -> Type} `{Monad M} (l h : nat) (f : nat -> M unit) {measure (h - l)} : M unit :=
+Program Fixpoint forM {M : Type -> Type} `{Monad M}
+  (l h : nat) (f : nat -> M unit) {measure (h - l)} : M unit :=
   match h - l with
     | 0 => f l
     | _ =>
@@ -464,13 +472,10 @@ Definition State (S A : Type) : Type := S -> (A * S).
 
 
 Program Instance state_Monad (S : Type) : Monad (fun A => S -> (A * S)) := {
-    ret := fun {A : Type} (a : A) s => (a, s);
-
-
-    bind := fun {A B} (sa : S -> (A * S)) (f : A -> S -> (B * S)) =>
-        fun s0 =>
-            let (a, s1) := sa s0 in
-            f a s1
+    (* ret : A -> State S A *)
+    ret :=  fun {A} (x : A) => fun s => (x, s);
+    (* State S A -> (A -> State S B) -> State S B *)
+    bind := fun {A B} m f s0 => let (x, s1) := m s0 in f x s1
 }.
 Next Obligation.
 - extensionality s0. destruct (x s0). reflexivity.
@@ -480,12 +485,18 @@ Next Obligation.
 Defined.
 
 
-Definition get {S : Type} : State S S :=
+Definition get {st : Type} : State st st :=
     fun s => (s, s).
 
-Definition put {S : Type} (s : S) : State S unit :=
+Definition put {st : Type} (s : st) : State st unit :=
     fun _ => (tt, s).
 
+
+Definition runState {A st} (m : State st A) (s0 : st) : A :=
+  fst (m s0).
+
+Definition runState' {A st} (m : State st A) (s0 : st) : st :=
+  snd (m s0).
 
 (**
   ------------------------------------------------------------
@@ -621,27 +632,64 @@ Inductive expr :=
 
 Fixpoint eval (e : expr) : option nat :=
   match e with
-    | Const n => Some n
-    | Add e1 e2 =>
-        v1 <- eval e1;;
-        v2 <- eval e2;;
+  | Const n => ret n
+  | Add e1 e2 =>
+      v1 <- eval e1 ;;
+      v2 <- eval e2 ;;
+      ret (v1 + v2)
+  | Div e1 e2 =>
+      v1 <- eval e1 ;;
+      v2 <- eval e2 ;;
+      if v2 =? 0 then None else ret (v1/v2)
+  | Sub e1 e2 =>
+      match eval e1 with
+      | Some v1 => match eval e2 with
+                   | Some v2 => ret (v1 + v2)
+                   | None => None
+                   end
+      | None => None
+      end
+  | Mul e1 e2 =>
+      match eval e1 with
+      | Some v1 => match eval e2 with
+                   | Some v2 => ret (v1 * v2)
+                   | None => None
+                   end
+      | None => None
+      end
+  end.
+
+
+Inductive expr2 :=
+| Const2 : nat -> expr2
+| Add2 : expr2 -> expr2 -> expr2
+| Mul2 : expr2 -> expr2 -> expr2
+| Range2 : nat -> nat -> expr2. (* [n1,n2] *)
+
+Fixpoint range_aux (n : nat) (acc : nat) : list nat :=
+   match n with
+   | 0 => [acc]
+   | S n' => acc :: (range_aux n' (acc + 1))
+   end.
+
+Definition range n1 n2 := range_aux (n2 - n1) n1.
+
+Fixpoint eval2 (e : expr2) : list nat :=
+  match e with
+    | Const2 n => ret n
+    | Add2 e1 e2 =>
+        v1 <- eval2 e1;;
+        v2 <- eval2 e2;;
         ret (v1 + v2)
-    | Mul e1 e2 =>
-        v1 <- eval e1;;
-        v2 <- eval e2;;
+    | Mul2 e1 e2 =>
+        v1 <- eval2 e1;;
+        v2 <- eval2 e2;;
         ret (v1 * v2)
-    | Div e1 e2 =>
-        v1 <- eval e1;;
-        v2 <- eval e2;;
-        match v2 with
-        | 0 => None
-        | _ => ret (v1 / v2)
-        end
-    | Sub e1 e2 =>
-        v1 <- eval e1;;
-        v2 <- eval e2;;
-        ret (v1 - v2)
+    | Range2 n1 n2 => range n1 n2
     end.
+
+
+Compute (eval2 (Add2 (Range2 3 6) (Range2 5 10))).
 
 (* State Example
    -------------
@@ -651,7 +699,6 @@ Fixpoint eval (e : expr) : option nat :=
 *)
 
 Definition tick : State nat unit :=
-  (* bind get (fun n =>  put (n + 1))  *)
    n <- get;;
    put (n + 1).
 
@@ -675,9 +722,8 @@ Eval compute in (get_and_tick 5).
 *)
 
 (* A stack-based calculator that maintains a stack of numbers *)
-Definition Stack := list nat.
 
-Definition StackCalc := State Stack.
+Definition Stack := list nat.
 
 
 Definition push (n : nat) : State Stack unit :=
@@ -689,7 +735,7 @@ Definition evalOp (f : nat -> nat -> nat) : State Stack unit :=
   stack <- get ;;
   match stack with
     | x1 :: x2 :: stack' =>
-        put (f x2 x1 :: stack')
+      put (f x2 x1 :: stack')
     | _ => pure tt
   end.
 
@@ -716,47 +762,41 @@ Fixpoint evalStack (e : expr) : State Stack () :=
   end.
 
 
-Definition e1 :=
+Definition e1 := (* [6 * (3 + 4)] *)
   Mul (Const 6) (Add (Const 3) (Const 4)).
 
 
-Compute (snd (evalStack e1 [])).
+Compute (runState' (evalStack e1) []).
 
 Module StackCalcV2.
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+Definition StackCalc := State Stack.
 
 (* Push a value onto the stack *)
-Definition push (n : nat) : StackCalc unit :=
-      fun s => (tt, n :: s).
+Definition push (n : nat) :  State Stack unit :=
+   fun s => (tt, n :: s).
 
 (* Pop a value from the stack *)
-Definition pop : StackCalc (option nat) :=
-  fun s => match s with
-           | [] => (None, [])
-           | x :: xs => (Some x, xs)
-           end.
+Definition pop : State Stack (option nat) :=
+  s <- get;;
+  match s with
+  | [] => ret None
+  | x :: xs =>
+    put xs ;;
+    ret (Some x)
+  end.
+
+  (* fun s => match s with *)
+  (*          | [] => (None, []) *)
+  (*          | x :: xs => (Some x, xs) *)
+  (*          end. *)
 
 (* Peek at the top of the stack without removing it *)
-Definition peek : StackCalc (option nat) :=
-  fun s => match s with
-           | [] => (None, [])
-           | x :: xs => (Some x, s)
-           end.
+Definition peek : State Stack (option nat) :=
+  st <- get;;
+  ret (hd_error st).
+
 
 (* Binary operations on the stack *)
 Definition binop (op : nat -> nat -> nat) : StackCalc unit :=
@@ -821,14 +861,29 @@ End StackCalcV2.
 
     A stateful computation that calculates Fibonacci numbers.
 
-*)
+ *)
 
-Definition fib_state (n : nat) : State (nat*nat) unit :=
+Fixpoint fib (n : nat) : State (nat*nat) nat :=
+  match n with
+  | 0 =>
+     '(_, res) <- get ;;
+     ret res
+  | S n =>
+    '(curr, prev) <- get ;;
+    put (curr + prev, curr) ;;
+    fib n
+  end.
+
+Eval compute in (runState (fib 5) (1,0)).
+
+Definition fib_for (n : nat) : State (nat*nat) nat :=
   forM 0 (n - 1) (fun _ =>
-    '(a, b) <- get;;
-    put (b, a + b)).
+    '(curr, prev) <- get;;
+    put (curr + prev, curr)) ;;
 
+  '(_, res) <- get ;;
+  ret res.
 
-Definition compute_fib (n : nat) := fst (snd (fib_state n (0, 1))).
+Definition compute_fib (n : nat) := runState (fib_for n) (1,0).
 
 Eval compute in (compute_fib 8).

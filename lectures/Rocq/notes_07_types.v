@@ -10,6 +10,7 @@ From Stdlib Require Import Strings.String Init.Nat Lia.
 
     - Type of booleans
     - Type of natural numbers
+    - Unit type
     - Sum type
     - Product type
 
@@ -43,7 +44,7 @@ From Stdlib Require Import Strings.String Init.Nat Lia.
         Γ ⊢ false : Bool
 
 
-       Γ ⊢ b : Bool   Γ ⊢ a1 : A   Γ ⊢ a2 : A
+       Γ ⊢ b : Bool   Γ ⊢ e1 : A   Γ ⊢ e2 : A
       -----------------------------------------(Ty_if)
            Γ  ⊢ if b then e1 else e2 : A
 
@@ -298,12 +299,12 @@ From Stdlib Require Import Strings.String Init.Nat Lia.
 
                  Γ ⊢ e1 : A
       -----------------------------------------(Ty_Inl)
-              Γ ⊢ inl e1 : A + B
+              Γ ⊢ inl_B e1 : A + B
 
 
                  Γ ⊢ e2 : B
       -----------------------------------------(Ty_Inr)
-              Γ ⊢ inr e2 : A + B
+              Γ ⊢ inr_A e2 : A + B
 
 
                       Γ ⊢ e : A + B
@@ -354,6 +355,12 @@ From Stdlib Require Import Strings.String Init.Nat Lia.
         Γ ⊢ e1 : A    Γ, x : A  ⊢ e2 : B
       ------------------------------------(Ty_let)
               Γ ⊢ let x = e1 in e2 : B
+
+
+alternatively, let can be defined as syntactic sugar:
+
+let x = e1 in e2  =def=  (λ x. e2) e1
+
 >>
 
 
@@ -428,6 +435,8 @@ Inductive term : Type :=
 | T_Inl : type -> term -> term
 | T_Inr : type -> term -> term
 | T_Case : term -> string -> term -> string -> term -> term
+(* Unit *)
+| T_Unit : term
 .
 
 (** As usual, we define familiar syntax for terms of the object
@@ -521,6 +530,8 @@ Notation "( x ',' y )" := (T_Pair x y) (in custom ML at level 0,
 Notation "t '.1'" := (T_Fst t) (in custom ML at level 1).
 Notation "t '.2'" := (T_Snd t) (in custom ML at level 1).
 
+Notation "'unit'" := T_Unit (in custom ML at level 0).
+
 (* antiquotation *)
 
 Notation "{ x }" := x (in custom ML at level 1, x constr).
@@ -554,6 +565,9 @@ Inductive value : term -> Prop :=
 | V_Bool :
   forall (b : bool),
     value <[ b ]>
+(* Unit *)
+| V_Unit :
+    value <[ unit ]>
 (* Sums *)
 | V_Inl : forall v T1,
     value v ->
@@ -606,6 +620,8 @@ Fixpoint subst (x : string) (t' : term) (t : term) : term :=
   | <[ let y := t1 in t2 ]> =>
       let t2' := if String.eqb x y then t2 else <[ [x:=t'] t2 ]> in
       <[ let y := [x:=t'] t1 in t2' ]>
+  (* unit *)
+  | <[ unit ]> => t
   end
 where "'[' x ':=' s ']' t" := (subst x s t) (in custom ML).
 
@@ -844,6 +860,9 @@ Inductive has_type : context -> term -> type -> Prop :=
       (x1 |-> A ; Gamma) ⊢ t1 : C ->
       (x2 |-> B ; Gamma) ⊢ t2 : C ->
       Gamma ⊢ (case t of | inl x1 => t1 | inr x2 => t2) : C
+  (* Unit *)
+  | Ty_Unit : forall Gamma,
+      Gamma ⊢ unit : Unit
 where "Gamma '⊢' t ':' T" := (has_type Gamma t T).
 
 
@@ -1081,6 +1100,9 @@ Proof.
 
     edestruct (canonical_forms_sum t) as [ [v1 [Hstp1 Hv1]] | [v2 [Hstp2 Hv2]]];
       eauto; subst; eauto.
+
+  - (* Ty_Unit *)
+    left; auto.
 
 Qed.
 
@@ -1362,6 +1384,9 @@ Proof.
     + inv Htyp1.
       eapply substitution_preserves_typing; eauto.
 
+  - (* Ty_Unit *)
+    inv Hstep.
+
 Qed.
 
 
@@ -1496,6 +1521,8 @@ Fixpoint type_check (Gamma : context) (t : term) : option type :=
           if ty_eqb B C then return B else fail
       | _ => fail
       end
+  (* Unit *)
+  | <[ unit ]> => return <[[ Unit ]]>
   end.
 
 (** *** Correctness of Type Checking *)

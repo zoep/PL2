@@ -79,11 +79,7 @@ tree1 :: Tree Int
 tree1 = Node 42 (Node 17 Leaf Leaf) Leaf
 
 tree2 :: Tree Int
-tree2 = Node 17 (Node 11 Leaf Leaf) Leaf
-
-
--- >>> (42 ==) <$> tree1
--- Node True (Node False Leaf Leaf) Leaf
+tree2 = Node 42 (Node 17 Leaf Leaf) Leaf
 
 --- >>> tree1 == tree2
 -- False
@@ -148,7 +144,7 @@ instance Eq Exp where
     _ == _ = False
 
 -- >>> (Add (0,2) (Num (0,0) 3) (Num (0,4) 4)) == (Add (1,2) (Num (1,0) 3) (Num (1,4) 4))
--- False
+-- True
 
 -- Another common typeclass is the Ord typeclass that provides comparison
 -- operations.
@@ -420,13 +416,13 @@ You can find more monadic combinators here: https://hackage.haskell.org/package/
 
 -- Here is the implementation of sequence (without using Traversable, just list):
 
+
 sequence' :: Monad m => [m a] -> m [a]
 sequence' [] = return []
-sequence' (m:ms) = do
-    as <- sequence' ms
-    a <- m
-    return $ a:as
-
+sequence' (x:xs) = do
+  a <- x
+  as <- sequence' xs
+  return (a:as)
 
 {-
 
@@ -439,6 +435,23 @@ function from the environment type to the result type. The computation can
 query the environment and execute subcomputations in a modified environment.
 -}
 
+--- Records in Haskell Primer
+
+data Point = Point { x :: Int, y :: Int}
+  deriving (Show)
+
+newPoint :: Int -> Int -> Point
+newPoint i1 i2 = Point { x = i1, y = i2 }
+
+-- >>> newPoint 17 42
+-- Point {x = 17, y = 42}
+
+-- Fields are functions from points to the values of the field
+-- >>> x (newPoint 17 42)
+-- 17
+
+-- type Reader env a = env -> a
+
 newtype Reader env a = Reader { runReader :: env -> a }
 
 instance Functor (Reader env) where
@@ -450,9 +463,11 @@ instance Applicative (Reader env) where
 
 instance Monad (Reader env) where
   -- by default, return is defined as the pure method of the Applicative type class
+  return :: a -> Reader env a
+  return x = Reader (\_ ->  x)
 
   (>>=) :: Reader env a -> (a -> Reader env b) -> Reader env b
-  x >>= f  = Reader $ \e -> let x' = runReader x e in runReader (f x') e
+  x >>= f  = Reader $ \env -> runReader (f (runReader x env)) env
 
 -- Return the value of the environment
 ask :: Reader env env
@@ -461,7 +476,7 @@ ask = Reader (\e -> e)
 -- Execute the computation provided as a second argument in a modified
 -- environment
 local :: (env -> env) -> Reader env a -> Reader env a
-local f (Reader m) = Reader (m . f)
+local f r = Reader (\env -> runReader r (f env))
 
 
 -- For example, we can write an interpreter for a simple lambda calculus
@@ -495,8 +510,8 @@ evalTerm (TApp _ t1 t2) = do
   v <- evalTerm t1
   case v of
     VClo cenv x t -> do
-      v2 <- local (\_ -> cenv) (evalTerm t2)
-      local (M.insert x v2) (evalTerm t)
+      v2 <- evalTerm t2
+      local (\_ -> M.insert x v2 cenv) (evalTerm t)
     _ -> error "Trying to apply a non-function"
 evalTerm (TInt _ n) = return $ VNum n
 evalTerm (TAdd _ t1 t2) = do
@@ -505,7 +520,6 @@ evalTerm (TAdd _ t1 t2) = do
   case (v1, v2) of
     (VNum n1, VNum n2) -> return $ VNum (n1 + n2)
     _ -> error "Trying to add non-numbers"
-
 
 term :: Term
 term = TApp (0,0)
@@ -568,10 +582,7 @@ fibSt n =
     put (curr, prev+curr))
 
 fibN :: Integer -> Integer
-fibN n = case fibSt n of
-  State fibst ->
-    let ((prev, curr), _) = fibst (0,1) in
-    prev
+fibN n = fst . fst $ runState (fibSt n) (0,1)
 
 -- >>> fibN 8
 -- 21
@@ -594,9 +605,6 @@ fibState n = do
 
 computeFib :: Integer -> Integer
 computeFib n = fst . fst $ runState (fibState n) (0,1)
-
--- Or, in point-free style:
--- computeFib' = fst . fst . flip runState (0,1) . fibState
 
 -- We can also write this as a "for loop"
 
@@ -705,10 +713,9 @@ instance Monad m => Monad (StateT state m) where
   return x = StateT (\s -> return (s,x))
 
   (>>=) :: StateT state m a -> (a -> StateT state m b) -> StateT state m b
-  x >>= f = StateT $ \s -> do
-    (s', x') <- runStateT x s
-    runStateT (f x') s'
-
+  m >>= f = StateT (\s -> do
+    (s', x) <- runStateT m s
+    runStateT (f x) s')
 
 instance (Monad m) => Applicative (StateT s m) where
   pure = return
@@ -782,10 +789,8 @@ evalStackTopT exp =
     Just (top:_, _) -> top
     _ -> error "Error when running the computation"
 
-
 -- >>> evalStackTopT exp1
 -- 42
-
 
 -- Reader transformers
 

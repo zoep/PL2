@@ -253,13 +253,13 @@ QuickCheck reports that 63 tests passed but the rest were discarded. We can try
 to increase the number of tests that QC runs, using the combinator withMaxSuccess.
 
 -- Configures how many times a property will be tested.
-withMaxSuccess ::  forall prop. Testable prop => Int -> prop -> Property
+withNumTests ::  forall prop. Testable prop => Int -> prop -> Property
 
 
 -}
 
 quickCheckN :: (Testable prop) => Int -> prop -> IO ()
-quickCheckN n = quickCheck . withMaxSuccess n
+quickCheckN n = quickCheck . withNumTests n
 
 {-
 
