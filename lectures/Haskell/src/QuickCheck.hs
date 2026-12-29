@@ -728,12 +728,12 @@ genTermSize map next t sz =
     -- generate a term of type TInt
     TInt ->
       frequency $ [ (3, genNat) ]
-                  ++ if sz == 0 then [] else [ (2, genAdd) , (1, genApp) ]
+                  ++ (if sz == 0 then [] else [ (2, genAdd) , (1, genApp) ])
                   ++ zip [1..] genVar
     -- generate a term of type TArrow
     TArrow t1 t2 ->
       frequency $ [ (2, genAbs t1 t2) ]
-                  ++ if sz == 0 then [] else [(1, genApp)]
+                  ++ (if sz == 0 then [] else [(1, genApp)])
                   ++ zip [1..] genVar
 
   where
